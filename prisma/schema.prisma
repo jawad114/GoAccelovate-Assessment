@@ -1,0 +1,358 @@
+// Resource Directory data model.
+// Run `pnpm db:migrate` after changing this file to create a migration.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Admins ──────────────────────────────────────────────────────────────────
+
+/// SUPER_ADMIN manages admins; ADMIN manages surveys, responses and resources;
+/// VIEWER can read the portal but not change anything.
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  VIEWER
+}
+
+enum AdminStatus {
+  ACTIVE
+  DISABLED
+}
+
+model Admin {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String
+  passwordHash String
+  role         AdminRole   @default(ADMIN)
+  status       AdminStatus @default(ACTIVE)
+  lastLoginAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  invitationsSent    AdminInvitation[] @relation("invitedBy")
+  acceptedInvitation AdminInvitation?  @relation("acceptedBy")
+  notifications      Notification[]
+  reviewedResponses  SurveyResponse[]
+  publishedVersions  SurveyVersion[]
+  auditLogs          AuditLog[]
+
+  @@index([status])
+}
+
+/// Only a SHA-256 hash of the invite token is stored; the raw token lives in the email.
+model AdminInvitation {
+  id              String    @id @default(cuid())
+  email           String
+  name            String?
+  role            AdminRole @default(ADMIN)
+  tokenHash       String    @unique
+  expiresAt       DateTime
+  used            Boolean   @default(false)
+  usedAt          DateTime?
+  revokedAt       DateTime?
+  invitedById     String?
+  invitedBy       Admin?    @relation("invitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  acceptedAdminId String?   @unique
+  acceptedAdmin   Admin?    @relation("acceptedBy", fields: [acceptedAdminId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+
+  @@index([email])
+  @@index([used, expiresAt])
+}
+
+enum NotificationType {
+  ADMIN_JOINED
+  NEW_RESPONSE
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  recipient   Admin            @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  title       String
+  body        String
+  link        String?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([recipientId, readAt])
+  @@index([recipientId, createdAt])
+}
+
+// ─── Surveys ─────────────────────────────────────────────────────────────────
+
+enum SurveyStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum FieldType {
+  SHORT_TEXT
+  LONG_TEXT
+  NUMBER
+  EMAIL
+  PHONE
+  URL
+  SELECT
+  RADIO
+  CHECKBOXES
+  TIME
+  DAY_OF_WEEK
+  IMAGE
+  SECTION_HEADING
+  TERMS
+}
+
+/// Tells the home page which answer feeds which part of a resource card.
+/// DESCRIPTION may be set on several fields; every other role on at most one.
+enum DisplayRole {
+  TITLE
+  SUBTITLE
+  CATEGORY
+  DESCRIPTION
+  STREET
+  CITY
+  STATE
+  ZIP
+  PHONE
+  WEBSITE
+  HOURS_START_DAY
+  HOURS_END_DAY
+  HOURS_START_TIME
+  HOURS_END_TIME
+  TIME_ZONE
+  AGE_RANGE
+  WAIT_TIME
+  IMAGE
+}
+
+/// The editable survey. Its fields are the working draft; publishing freezes them
+/// into a SurveyVersion so responses always keep the definition they answered.
+model Survey {
+  id                    String       @id @default(cuid())
+  title                 String
+  introText             String       @db.Text
+  deadlineText          String?
+  contactName           String?
+  contactEmail          String?
+  closingMessage        String       @db.Text
+  termsText             String       @db.Text
+  status                SurveyStatus @default(DRAFT)
+  hasUnpublishedChanges Boolean      @default(true)
+  publishedAt           DateTime?
+  deletedAt             DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  fields    SurveyField[]
+  versions  SurveyVersion[]
+  responses SurveyResponse[]
+
+  @@index([status, deletedAt])
+}
+
+model SurveyField {
+  id          String       @id @default(cuid())
+  surveyId    String
+  survey      Survey       @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  /// Stable identifier answers are stored under. Never changes when the label is edited.
+  key         String
+  type        FieldType
+  label       String
+  helperText  String?
+  placeholder String?
+  required    Boolean      @default(false)
+  position    Int
+  allowOther  Boolean      @default(false)
+  otherLabel  String?
+  allowNa     Boolean      @default(false)
+  naLabel     String?
+  /// Validation rules, for example { "maxWords": 250 } or { "format": "zip" }.
+  validation  Json?
+  displayRole DisplayRole?
+
+  options FieldOption[]
+
+  @@unique([surveyId, key])
+  @@index([surveyId, position])
+}
+
+model FieldOption {
+  id       String      @id @default(cuid())
+  fieldId  String
+  field    SurveyField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  label    String
+  value    String
+  position Int
+
+  @@unique([fieldId, value])
+  @@index([fieldId, position])
+}
+
+/// An immutable snapshot of a survey taken each time it is published.
+model SurveyVersion {
+  id            String   @id @default(cuid())
+  surveyId      String
+  survey        Survey   @relation(fields: [surveyId], references: [id], onDelete: Restrict)
+  version       Int
+  /// Title, texts, fields, options and display roles as they were when published.
+  definition    Json
+  publishedById String?
+  publishedBy   Admin?   @relation(fields: [publishedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+
+  responses SurveyResponse[]
+  resources Resource[]
+
+  @@unique([surveyId, version])
+}
+
+enum ResponseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SurveyResponse {
+  id              String         @id @default(cuid())
+  surveyId        String
+  survey          Survey         @relation(fields: [surveyId], references: [id], onDelete: Restrict)
+  surveyVersionId String
+  surveyVersion   SurveyVersion  @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  /// Answers keyed by field key, validated against the version's definition.
+  answers         Json
+  status          ResponseStatus @default(PENDING)
+  /// Title and address, lower-cased, for the admin search box.
+  searchText      String         @default("")
+  imagePath       String?
+  reviewNote      String?
+  reviewedById    String?
+  reviewedBy      Admin?         @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  resource Resource?
+
+  @@index([status, createdAt])
+  @@index([surveyId, status])
+}
+
+// ─── Directory ───────────────────────────────────────────────────────────────
+
+/// A live directory entry. Card columns are copied out of the answers using the
+/// version's display roles so the home page can search, sort and filter in SQL.
+model Resource {
+  id              String          @id @default(cuid())
+  responseId      String?         @unique
+  response        SurveyResponse? @relation(fields: [responseId], references: [id], onDelete: SetNull)
+  surveyVersionId String
+  surveyVersion   SurveyVersion   @relation(fields: [surveyVersionId], references: [id], onDelete: Restrict)
+  answers         Json
+  name            String
+  subtitle        String?
+  description     String?         @db.Text
+  street          String?
+  city            String?
+  state           String?
+  zip             String?
+  address         String          @default("")
+  phone           String?
+  website         String?
+  hoursStartDay   String?
+  hoursEndDay     String?
+  hoursStartTime  String?
+  hoursEndTime    String?
+  timeZone        String?
+  ageRanges       String[]
+  waitTime        String?
+  imagePath       String?
+  latitude        Float?
+  longitude       Float?
+  geocodedAt      DateTime?
+  isActive        Boolean         @default(true)
+  /// Name, categories and address, lower-cased, matched by the public search box.
+  searchText      String          @default("")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  categories ResourceCategory[]
+
+  @@index([isActive, name])
+  @@index([isActive, latitude, longitude])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  resources ResourceCategory[]
+  events    AnalyticsEvent[]
+}
+
+model ResourceCategory {
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, categoryId])
+  @@index([categoryId])
+}
+
+// ─── Analytics, audit and rate limiting ──────────────────────────────────────
+
+enum AnalyticsEventType {
+  CATEGORY_FILTER
+  CATEGORY_SEARCH
+  CATEGORY_VIEW
+}
+
+/// Category usage recorded alongside the PostHog event, so the dashboard chart can be
+/// filtered by date with a single indexed query.
+model AnalyticsEvent {
+  id           String             @id @default(cuid())
+  type         AnalyticsEventType
+  categoryId   String?
+  category     Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryName String
+  createdAt    DateTime           @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([categoryName, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      Admin?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+/// Fixed-window counters shared by every app instance.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
