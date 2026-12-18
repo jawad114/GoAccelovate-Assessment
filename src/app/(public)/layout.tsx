@@ -1,3 +1,4 @@
+import { PostHogProvider } from "@/components/analytics/posthog-provider";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { findFeaturedSurveyId } from "@/lib/survey/survey-query";
@@ -20,6 +21,7 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <SiteFooter surveyId={surveyId} />
+      <PostHogProvider />
     </>
   );
 }
