@@ -2,6 +2,9 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { findFeaturedSurveyId } from "@/lib/survey/survey-query";
 
+/** Every public page reads live data (the featured survey, the directory), so none is prerendered at build time. */
+export const dynamic = "force-dynamic";
+
 export default async function PublicLayout({ children }: LayoutProps<"/">) {
   const surveyId = await findFeaturedSurveyId();
   return (
