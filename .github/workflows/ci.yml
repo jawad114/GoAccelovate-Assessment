@@ -40,7 +40,7 @@ jobs:
         run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint --verbose
 
   quality:
-    name: Lint, type-check and build
+    name: Lint, type-check, test and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +56,8 @@ jobs:
         run: pnpm lint
       - name: Type-check
         run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
       - name: Build
         run: pnpm build
         env:
