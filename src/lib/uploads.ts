@@ -14,7 +14,9 @@ const storedNamePattern = /^[0-9a-f-]{36}\.webp$/;
  * Images live on disk in UPLOAD_DIR. On Railway that is a volume mounted at /data, so
  * files survive redeploys; locally it defaults to ./uploads (git-ignored).
  */
-export const uploadDir = () => path.resolve(process.env.UPLOAD_DIR || "uploads");
+export const uploadDir = () =>
+  // Resolved at run time; telling the bundler so stops it tracing the whole project.
+  path.resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR || "uploads");
 
 export class ImageUploadError extends Error {}
 
