@@ -1,0 +1,38 @@
+name: Deploy
+
+# dev  -> Railway "development" environment
+# test -> Railway "test" environment
+# Each branch maps to a GitHub environment that holds its own RAILWAY_TOKEN secret
+# (a Railway project token scoped to that environment) and RAILWAY_SERVICE variable.
+# Database migrations run as the Railway service's pre-deploy command
+# (`prisma migrate deploy`) over the private network, so the database is never exposed
+# publicly and a failed migration stops the deployment before it goes live.
+
+on:
+  push:
+    branches: [dev, test]
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'test' && 'test' || 'development' }}
+    needs: checks
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'test' && 'test' || 'development' }}
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to Railway (runs prisma migrate deploy before going live)
+        run: npx --yes @railway/cli@latest up --ci --service "${{ vars.RAILWAY_SERVICE }}"
