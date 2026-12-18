@@ -28,23 +28,39 @@ Workflow:
   message and PR title lint (commitlint), Prettier check, ESLint, type-check and production
   build.
 - [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs on push to `dev` or
-  `test`: it reruns the CI checks, then runs `prisma migrate deploy` against that
-  environment's database and deploys with the Railway CLI. A failing check blocks the
-  deployment.
+  `test`: it reruns the CI checks, then deploys with the Railway CLI. A failing check blocks
+  the deployment.
+- Migrations run as the Railway `web` service's pre-deploy command
+  (`prisma migrate deploy`). It connects to Postgres over Railway's private network, so the
+  database is never exposed publicly, and a failed migration stops the new version from
+  going live.
 
-### Required secrets
+### Railway setup
+
+One Railway project, `resource-directory`, with two environments. Each has its own
+`web` service, `Postgres` database and `uploads` volume mounted at `/data`.
+
+| Setting                   | Value                                                           |
+| ------------------------- | --------------------------------------------------------------- |
+| Build command             | `pnpm build` then copy static assets into the standalone output |
+| Start command             | `node .next/standalone/server.js`                               |
+| Pre-deploy command        | `prisma migrate deploy` (skipped until a schema exists)         |
+| Healthcheck               | `/`                                                             |
+| `DATABASE_URL`            | `${{Postgres.DATABASE_URL}}` (private network)                  |
+| `APP_URL`, `NEXTAUTH_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}`                            |
+| `UPLOAD_DIR`              | `/data/uploads`                                                 |
+
+The `web` service has no GitHub source connected, so GitHub Actions is the only path to a
+deployment.
+
+### Required GitHub secrets
 
 Create two GitHub environments, `development` and `test`, each with:
 
 | Name              | Kind     | Value                                                    |
 | ----------------- | -------- | -------------------------------------------------------- |
 | `RAILWAY_TOKEN`   | secret   | Railway project token scoped to the matching environment |
-| `DATABASE_URL`    | secret   | Public connection URL of that environment's PostgreSQL   |
-| `RAILWAY_SERVICE` | variable | Name of the web service in Railway                       |
-
-Turn off Railway's own GitHub auto-deploy for the web service so GitHub Actions is the only
-path to a deployment and migrations always run first. Runtime variables (see
-[`.env.example`](.env.example)) are set per environment in Railway.
+| `RAILWAY_SERVICE` | variable | `web`                                                    |
 
 ## Environment variables
 
