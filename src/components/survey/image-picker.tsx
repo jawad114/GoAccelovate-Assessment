@@ -21,6 +21,8 @@ export function ImagePicker({
   invalid,
   describedBy,
   disabled,
+  existingImageUrl,
+  onRemoveExisting,
 }: {
   id: string;
   file: File | null;
@@ -28,6 +30,9 @@ export function ImagePicker({
   invalid?: boolean;
   describedBy?: string;
   disabled?: boolean;
+  /** An image already saved for this answer, shown until it is replaced or removed. */
+  existingImageUrl?: string | null;
+  onRemoveExisting?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
@@ -57,8 +62,13 @@ export function ImagePicker({
           onChange={(event) => onChange(event.target.files?.[0] ?? null)}
           className="min-h-11 max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-border file:bg-background file:px-4 file:font-medium file:text-foreground hover:file:bg-muted focus-visible:outline-none focus-visible:file:ring-3 focus-visible:file:ring-ring/50"
         />
-        {file ? (
-          <Button type="button" variant="ghost" onClick={clear} disabled={disabled}>
+        {file || (existingImageUrl && onRemoveExisting) ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={file ? clear : onRemoveExisting}
+            disabled={disabled}
+          >
             <XIcon aria-hidden="true" />
             Remove image
           </Button>
@@ -70,6 +80,13 @@ export function ImagePicker({
         <img
           src={previewUrl}
           alt="Preview of the selected image"
+          className="h-40 w-auto max-w-full rounded-lg border object-cover"
+        />
+      ) : existingImageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={existingImageUrl}
+          alt="The current image"
           className="h-40 w-auto max-w-full rounded-lg border object-cover"
         />
       ) : (

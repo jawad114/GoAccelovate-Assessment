@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { resourceImageUrl } from "@/lib/images";
 import { agreedValue, countWords, type Answer } from "@/lib/survey/answers";
 import { daysOfWeek, otherOptionValue, type FieldDefinition } from "@/lib/survey/definition";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,8 @@ type ControlProps = {
   file: File | null;
   onFileChange: (file: File | null) => void;
   disabled?: boolean;
+  /** Stored image file name, when editing an answer that already has an image. */
+  existingImagePath?: string | null;
 };
 
 const inputTypes: Partial<Record<FieldType, React.HTMLInputTypeAttribute>> = {
@@ -111,6 +114,7 @@ export function SurveyFieldControl({
   file,
   onFileChange,
   disabled,
+  existingImagePath,
 }: ControlProps) {
   const id = `field-${field.key}`;
   const helpId = field.helperText ? `${id}-help` : undefined;
@@ -395,6 +399,8 @@ export function SurveyFieldControl({
           invalid={invalid}
           describedBy={describedBy}
           disabled={disabled}
+          existingImageUrl={existingImagePath ? resourceImageUrl(existingImagePath) : null}
+          onRemoveExisting={() => onChange(undefined)}
         />
       );
       break;
