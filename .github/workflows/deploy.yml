@@ -1,0 +1,46 @@
+name: Deploy
+
+# dev  -> Railway "development" environment
+# test -> Railway "test" environment
+# Each branch maps to a GitHub environment of the same purpose that holds its own
+# RAILWAY_TOKEN and DATABASE_URL secrets and RAILWAY_SERVICE variable.
+
+on:
+  push:
+    branches: [dev, test]
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'test' && 'test' || 'development' }}
+    needs: checks
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'test' && 'test' || 'development' }}
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Run database migrations
+        if: hashFiles('prisma/schema.prisma') != ''
+        run: pnpm exec prisma migrate deploy
+
+      - name: Deploy to Railway
+        run: npx --yes @railway/cli@latest up --ci --service "${{ vars.RAILWAY_SERVICE }}"
