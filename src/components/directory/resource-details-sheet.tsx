@@ -1,5 +1,6 @@
 "use client";
 
+import { trackCategoryUse } from "@/lib/analytics/track";
 import Image from "next/image";
 import { CategoryBadges } from "@/components/directory/category-badges";
 import { ResourceFacts } from "@/components/directory/resource-facts";
@@ -19,9 +20,14 @@ import type { ResourceSummary } from "@/lib/directory/types";
  * "Read more" drawer with every answer the submitter gave, grouped under the survey's
  * section headings. Opens from the right on wide screens and fills the screen on phones.
  */
+/** Opening the Read more view counts as a view of each of the resource's categories. */
+const trackResourceView = (resource: ResourceSummary) => {
+  for (const category of resource.categories) trackCategoryUse(category, "view");
+};
+
 export function ResourceDetailsSheet({
   resource,
-  onOpen,
+  onOpen = trackResourceView,
 }: {
   resource: ResourceSummary;
   onOpen?: (resource: ResourceSummary) => void;

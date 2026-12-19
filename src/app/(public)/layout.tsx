@@ -1,3 +1,6 @@
+import { PostHogProvider } from "@/components/analytics/posthog-provider";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
+import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { findFeaturedSurveyId } from "@/lib/survey/survey-query";
@@ -15,11 +18,13 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
       >
         Skip to content
       </a>
-      <SiteHeader surveyId={surveyId} />
+      <SiteHeader surveyId={surveyId} actions={<InstallAppButton />} />
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
       <SiteFooter surveyId={surveyId} />
+      <PostHogProvider />
+      <ServiceWorkerRegistration />
     </>
   );
 }

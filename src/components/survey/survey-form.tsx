@@ -4,12 +4,10 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { CircleCheckIcon, Loader2Icon, SendIcon } from "lucide-react";
 import { FieldType } from "@/generated/prisma/enums";
-import { checkImageFile } from "@/components/survey/image-picker";
 import { SurveyFieldControl } from "@/components/survey/survey-field-control";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { validateAnswer, validateAnswers, type Answer, type Answers } from "@/lib/survey/answers";
-import { omitKey } from "@/lib/omit-key";
+import { useSurveyAnswers } from "@/hooks/use-survey-answers";
 import type { SurveyDefinition } from "@/lib/survey/definition";
 import {
   imageFieldName,
@@ -32,53 +30,20 @@ export function SurveyForm({
   surveyId?: string;
   preview?: boolean;
 }) {
-  const [answers, setAnswers] = useState<Answers>({});
-  const [files, setFiles] = useState<Record<string, File | null>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { answers, files, errors, setAnswer, setFile, validate, showErrors } =
+    useSurveyAnswers(definition);
   const [formError, setFormError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [startedAt] = useState(() => Date.now());
   const summaryRef = useRef<HTMLDivElement>(null);
-  const fieldsByKey = new Map(definition.fields.map((field) => [field.key, field]));
-
-  const setAnswer = (key: string, answer: Answer | undefined) => {
-    setAnswers((current) =>
-      answer === undefined ? omitKey(current, key) : { ...current, [key]: answer },
-    );
-    // Clear a shown error as soon as the answer becomes valid.
-    const field = fieldsByKey.get(key);
-    if (field && errors[key] && !validateAnswer(field, answer)) {
-      setErrors((current) => omitKey(current, key));
-    }
-  };
-
-  const setFile = (key: string, file: File | null) => {
-    const problem = file ? checkImageFile(file) : null;
-    setFiles((current) => ({ ...current, [key]: problem ? null : file }));
-    setAnswer(key, file && !problem ? { value: file.name } : undefined);
-    setErrors((current) => (problem ? { ...current, [key]: problem } : omitKey(current, key)));
-  };
-
-  const focusFirstError = (fieldErrors: Record<string, string>) => {
-    const firstKey = definition.fields.find((field) => fieldErrors[field.key])?.key;
-    if (firstKey) {
-      const element = document.getElementById(`field-${firstKey}`);
-      element?.scrollIntoView({ behavior: "smooth", block: "center" });
-      element?.focus({ preventScroll: true });
-    }
-  };
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (preview || !surveyId) return;
     setFormError(null);
 
-    const fieldErrors = validateAnswers(definition.fields, answers);
-    if (Object.keys(fieldErrors).length > 0) {
-      setErrors(fieldErrors);
+    if (!validate()) {
       setFormError("Please correct the highlighted answers before submitting.");
-      summaryRef.current?.focus();
-      focusFirstError(fieldErrors);
       return;
     }
 
@@ -101,10 +66,7 @@ export function SurveyForm({
       }
       setStatus({ kind: "idle" });
       setFormError(result.error);
-      if (result.fieldErrors) {
-        setErrors(result.fieldErrors);
-        focusFirstError(result.fieldErrors);
-      }
+      if (result.fieldErrors) showErrors(result.fieldErrors);
     } catch {
       setStatus({ kind: "idle" });
       setFormError("We could not send your answers. Check your connection and try again.");

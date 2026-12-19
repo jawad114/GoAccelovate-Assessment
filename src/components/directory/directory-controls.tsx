@@ -32,6 +32,7 @@ import {
   type DirectoryView,
 } from "@/lib/directory/search-params";
 import type { CategorySummary } from "@/lib/directory/types";
+import { trackCategoryUse } from "@/lib/analytics/track";
 
 const viewStorageKey = "directory-view";
 const allCategories = "all";
@@ -53,7 +54,7 @@ export function DirectoryControls({
   query,
   categories,
   viewFromUrl,
-  onCategoryUsed,
+  onCategoryUsed = trackCategoryUse,
 }: {
   query: DirectoryQuery;
   categories: CategorySummary[];
