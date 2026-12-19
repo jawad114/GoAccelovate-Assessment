@@ -5,6 +5,17 @@ an admin approves it, and it appears in a searchable public directory. Built wit
 (App Router), TypeScript, PostgreSQL, Prisma, NextAuth, Nodemailer, PostHog, Tailwind CSS,
 shadcn/ui and Recharts.
 
+## Live environments
+
+| Environment | Branch | URL                                             |
+| ----------- | ------ | ----------------------------------------------- |
+| Development | `dev`  | https://web-development-0c6bf954.up.railway.app |
+| Test        | `test` | https://web-test-8a534368.up.railway.app        |
+
+The admin portal is at `/admin` on both. Admin credentials are not stored in this
+repository; they are shared privately. Each environment's first admin is created by the seed
+from its own `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` Railway variables.
+
 ## Features
 
 **Public site**
@@ -136,7 +147,8 @@ The seed creates:
 - the "Practice and Provider Information" survey with all 28 questions and its terms text, published as
   version 1;
 - the five categories from the survey;
-- 16 fictional sample practices (approved, with coordinates) and 2 pending responses;
+- 16 fictional sample practices (approved, with coordinates) and 2 pending responses, each
+  with a stock photo from `public/images/samples`;
 - 240 sample category-use events so the dashboard chart has data.
 
 Running it again changes nothing that already exists.
@@ -188,7 +200,7 @@ request and before every deployment.
 ├── prisma.config.ts          Prisma CLI configuration (schema, migrations, seed command)
 ├── public/
 │   ├── icons/                PWA icons, including maskable ones
-│   ├── images/               Default resource image
+│   ├── images/               Default resource photo and sample practice photos (samples/)
 │   └── sw.js                 Service worker: app shell, static assets, offline fallback
 ├── scripts/
 │   └── generate-icons.ts     Builds the PWA icons from one SVG mark
@@ -289,6 +301,11 @@ Uploaded images are checked on the server:
 They are stored under a random UUID name in `UPLOAD_DIR`, which on Railway is a persistent
 volume mounted at `/data`, and served by `/api/uploads/[file]` with long-lived cache headers.
 The file name pattern is checked before reading, so paths cannot escape the folder.
+
+Sample practices from the seed use photos shipped in `public/images/samples` (stored as
+`samples/<slug>.webp`), because Railway does not mount volumes during the pre-deploy step
+where the seed runs. Resources without an image show `public/images/default-resource.webp`.
+The sample photos are from Unsplash and used under the Unsplash License.
 
 ### Survey versioning
 
@@ -408,8 +425,9 @@ centred container capped at 1440px (1600px in the admin portal). On phones, tabl
 stacked cards or scroll inside their own container, and the admin sidebar becomes a drawer
 below 1024px. Every interactive control is at least 44px tall.
 
-Viewport widths to check before each release: 300, 360, 768, 1024, 1440, 1920 and 3000px,
-in portrait and landscape, and at 200% browser zoom.
+Tested in Chrome at 300, 360, 768, 1024, 1440, 1920 and 3000px wide on every public and
+admin page, with no horizontal overflow. Check these widths before each release, in portrait
+and landscape, and at 200% browser zoom.
 
 ### Assumptions
 
