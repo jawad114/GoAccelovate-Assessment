@@ -24,11 +24,17 @@ export const formatTime = (time: string) => {
   return `${displayHours}:${String(minutes).padStart(2, "0")} ${period}`;
 };
 
-/** "Mon–Fri, 9:00 AM – 5:00 PM", or null when the hours are incomplete. */
+export const allDayLabel = "open 24 hours";
+
+/**
+ * "Mon–Fri, 9:00 AM – 5:00 PM", or "Mon–Sun, open 24 hours" when the opening and closing
+ * times are the same. Null when the hours are incomplete.
+ */
 export const formatOfficeHours = ({ startDay, endDay, startTime, endTime }: OfficeHours) => {
   if (!startDay || !endDay || !startTime || !endTime) return null;
   const days =
     startDay === endDay ? shortDay(startDay) : `${shortDay(startDay)}–${shortDay(endDay)}`;
+  if (startTime === endTime) return `${days}, ${allDayLabel}`;
   return `${days}, ${formatTime(startTime)} – ${formatTime(endTime)}`;
 };
 

@@ -8,8 +8,9 @@ import {
   ResponseStatus,
   SurveyStatus,
 } from "../src/generated/prisma/client";
+import { samplePhotoPath } from "../src/lib/images";
 import { slugify } from "../src/lib/slugify";
-import { agreedValue, type Answers } from "../src/lib/survey/answers";
+import { agreedValue, answersSchema, type Answers } from "../src/lib/survey/answers";
 import { defaultSurvey } from "../src/lib/survey/default-survey";
 import type { SurveyDefinition } from "../src/lib/survey/definition";
 import { extractResourceFields } from "../src/lib/survey/resource-fields";
@@ -113,6 +114,7 @@ const toAnswers = (practice: SamplePractice): Answers => ({
   hoursEndTime: { value: practice.endTime },
   timeZone: { value: practice.timeZone },
   ageRange: many(practice.ageRange),
+  image: { value: samplePhotoPath(slugify(practice.practiceName)) },
   acceptingNewPatients: one(practice.acceptingNewPatients),
   newPatientAvailability: one(practice.availability),
   sameDayAppointments: one(practice.sameDay),
@@ -148,6 +150,7 @@ const seedResources = async (
         answers,
         status: ResponseStatus.APPROVED,
         searchText: fields.searchText,
+        imagePath: fields.imagePath,
         reviewedById: reviewerId,
         reviewedAt: createdAt,
         reviewNote: "Sample data created by the seed script.",
@@ -175,18 +178,62 @@ const seedResources = async (
 
   for (const practice of samplePendingPractices) {
     const answers = toAnswers(practice);
+    const fields = extractResourceFields(defaultSurvey, answers);
     await db.surveyResponse.create({
       data: {
         surveyId: survey.surveyId,
         surveyVersionId: survey.versionId,
         answers,
-        searchText: extractResourceFields(defaultSurvey, answers).searchText,
+        searchText: fields.searchText,
+        imagePath: fields.imagePath,
       },
     });
   }
   log(
     `Created ${samplePractices.length} sample resources and ${samplePendingPractices.length} pending responses.`,
   );
+};
+
+/**
+ * Databases seeded before the sample photos existed have the sample practices without an
+ * image. Attach each photo once; anything an admin has changed since is left alone.
+ */
+const hasImageAnswer = (answers: Answers) =>
+  answers.image?.value !== undefined || answers.image?.na === true;
+
+const attachSamplePhotos = async () => {
+  let attached = 0;
+  for (const practice of [...samplePractices, ...samplePendingPractices]) {
+    const image = { value: samplePhotoPath(slugify(practice.practiceName)) };
+    const responses = await db.surveyResponse.findMany({
+      where: { answers: { path: ["practiceName", "value"], equals: practice.practiceName } },
+      include: { resource: true },
+    });
+    for (const response of responses) {
+      const answers = answersSchema.parse(response.answers);
+      if (!hasImageAnswer(answers)) {
+        await db.surveyResponse.update({
+          where: { id: response.id },
+          data: {
+            answers: { ...answers, image },
+            imagePath: response.imagePath ?? image.value,
+          },
+        });
+        attached += 1;
+      }
+      const resource = response.resource;
+      if (resource && resource.imagePath === null) {
+        const resourceAnswers = answersSchema.parse(resource.answers);
+        if (!hasImageAnswer(resourceAnswers)) {
+          await db.resource.update({
+            where: { id: resource.id },
+            data: { imagePath: image.value, answers: { ...resourceAnswers, image } },
+          });
+        }
+      }
+    }
+  }
+  if (attached > 0) log(`Attached photos to ${attached} sample responses.`);
 };
 
 /** Deterministic pseudo-random numbers so every seeded database gets the same chart. */
@@ -225,6 +272,7 @@ const main = async () => {
   const survey = await seedSurvey(admin?.id ?? null);
   await seedCategories(defaultSurvey);
   await seedResources(survey, admin?.id ?? null);
+  await attachSamplePhotos();
   await seedAnalytics();
   log("Done.");
 };
