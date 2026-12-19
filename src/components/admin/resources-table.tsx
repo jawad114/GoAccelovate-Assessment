@@ -44,7 +44,7 @@ export function ResourcesTable({ rows, canEdit }: { rows: AdminResourceRow[]; ca
           <li key={row.id} className="flex flex-col gap-2 rounded-xl border p-4">
             <Link
               href={`/admin/resources/${row.id}`}
-              className="font-medium break-words underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center font-medium break-words underline-offset-4 hover:underline"
             >
               {row.name}
             </Link>
