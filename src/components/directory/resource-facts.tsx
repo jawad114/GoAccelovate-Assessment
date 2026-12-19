@@ -9,9 +9,17 @@ import {
 } from "lucide-react";
 import { OpenStatusBadge } from "@/components/directory/open-status-badge";
 import type { ResourceSummary } from "@/lib/directory/types";
+import { allDayLabel } from "@/lib/survey/office-hours";
 import { cn } from "@/lib/utils";
 
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+const milesFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const wholeMilesFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+/** "0.4 miles", "12.3 miles", "6,642 miles": decimals only where they help. */
+const formatDistance = (miles: number) =>
+  `${(miles < 100 ? milesFormat : wholeMilesFormat).format(miles)} ${miles === 1 ? "mile" : "miles"}`;
 
 const displayUrl = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
@@ -52,7 +60,7 @@ export function ResourceFacts({
       ) : null}
       {resource.distanceMiles !== null ? (
         <Fact icon={NavigationIcon} label="Distance">
-          {resource.distanceMiles.toFixed(1)} miles away
+          {formatDistance(resource.distanceMiles)} away
         </Fact>
       ) : null}
       {resource.phone ? (
@@ -84,7 +92,9 @@ export function ResourceFacts({
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
             {resource.hours ?? <span className="text-muted-foreground">Hours not provided</span>}
-            {resource.hours && resource.timeZoneLabel ? ` ${resource.timeZoneLabel}` : null}
+            {resource.hours && resource.timeZoneLabel && !resource.hours.endsWith(allDayLabel)
+              ? ` ${resource.timeZoneLabel}`
+              : null}
           </span>
           <OpenStatusBadge openNow={resource.openNow} />
         </span>
