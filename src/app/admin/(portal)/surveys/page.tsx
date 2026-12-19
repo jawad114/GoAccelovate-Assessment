@@ -88,7 +88,7 @@ export default async function SurveysPage() {
                     {survey.pendingCount > 0 ? (
                       <Link
                         href="/admin/responses?status=PENDING"
-                        className="text-primary underline-offset-4 hover:underline"
+                        className="-my-3 inline-flex min-h-11 min-w-11 items-center text-primary underline-offset-4 hover:underline"
                       >
                         {survey.pendingCount}
                       </Link>

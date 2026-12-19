@@ -64,7 +64,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
               {number.format(stats.newResponses)} received in this period ·{" "}
               <Link
                 href="/admin/responses?status=PENDING"
-                className="text-primary underline-offset-4 hover:underline"
+                className="-my-3 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
               >
                 Review
               </Link>
