@@ -40,7 +40,7 @@ export function ResourceCard({
       <CardContent className="flex-1">
         <ResourceFacts resource={resource} />
       </CardContent>
-      <CardFooter className="border-t bg-muted/30 py-3">
+      <CardFooter className="border-t-0 bg-transparent pt-0">
         <ResourceDetailsSheet resource={resource} />
       </CardFooter>
     </Card>
