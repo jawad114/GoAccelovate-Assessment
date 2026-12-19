@@ -9,6 +9,15 @@ const displayFont = Bricolage_Grotesque({ variable: "--font-display", subsets: [
 export const metadata: Metadata = {
   title: { default: appName, template: `%s | ${appName}` },
   description: appDescription,
+  applicationName: appName,
+  appleWebApp: { capable: true, title: appName, statusBarStyle: "default" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
