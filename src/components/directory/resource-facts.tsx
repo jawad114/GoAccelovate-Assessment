@@ -44,7 +44,7 @@ export function ResourceFacts({
   className?: string;
 }) {
   return (
-    <dl className={cn("grid gap-2 text-sm", className)}>
+    <dl className={cn("grid gap-2 text-sm [&>div:has(a)]:py-2", className)}>
       {resource.address ? (
         <Fact icon={MapPinIcon} label="Address">
           {resource.address}
@@ -58,7 +58,7 @@ export function ResourceFacts({
       {resource.phone ? (
         <Fact icon={PhoneIcon} label="Phone">
           <a
-            className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-4 hover:underline"
+            className="-my-3 inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
             href={telHref(resource.phone)}
           >
             {resource.phone}
@@ -68,7 +68,7 @@ export function ResourceFacts({
       <Fact icon={GlobeIcon} label="Website">
         {resource.website ? (
           <a
-            className="font-medium break-all text-primary underline-offset-4 hover:underline"
+            className="-my-3 inline-flex min-h-11 items-center font-medium break-all text-primary underline-offset-4 hover:underline"
             href={resource.website}
             target="_blank"
             rel="noopener noreferrer"
